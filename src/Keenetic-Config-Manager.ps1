@@ -601,16 +601,24 @@ function Invoke-KcmNdw4Proof {
         $info.RedirectStandardError = $true
         $process = [Diagnostics.Process]::Start($info)
         $resultTask = $process.StandardOutput.ReadToEndAsync()
-        $requestLine = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes(($Request | ConvertTo-Json -Compress)))
+        # Pass one ASCII line independently of the Windows console code page.
+        $payloadBytes = [Text.Encoding]::UTF8.GetBytes(($Request | ConvertTo-Json -Compress))
+        $lineBytes = [Text.Encoding]::ASCII.GetBytes([Convert]::ToBase64String($payloadBytes) + "`n")
         try {
-            $process.StandardInput.WriteLine($requestLine)
+            $inputStream = $process.StandardInput.BaseStream
+            $inputStream.Write($lineBytes,0,$lineBytes.Length)
+            $inputStream.Flush()
         }
         finally {
+            [Array]::Clear($payloadBytes,0,$payloadBytes.Length)
+            [Array]::Clear($lineBytes,0,$lineBytes.Length)
             $process.StandardInput.Close()
-            $requestLine = $null
         }
-        if (-not $resultTask.Wait(12000) -or -not $process.WaitForExit(1000) -or $process.ExitCode -ne 0) {
-            throw 'Помощник NDW4 не смог вычислить подтверждение входа.'
+        if (-not $resultTask.Wait(12000) -or -not $process.WaitForExit(1000)) {
+            throw 'Время ожидания ответа компонента NDW4 истекло.'
+        }
+        if ($process.ExitCode -ne 0) {
+            throw "Компонент NDW4 не смог вычислить подтверждение входа (код $($process.ExitCode))."
         }
         $json = $resultTask.GetAwaiter().GetResult()
         try { return ($json | ConvertFrom-Json -ErrorAction Stop) }

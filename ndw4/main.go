@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha3"
 	"encoding/base64"
@@ -56,7 +57,9 @@ func run(input io.Reader, output io.Writer) error {
 	if !line.Scan() {
 		return errInvalidRequest
 	}
-	encoded := line.Bytes()
+	// Windows PowerShell 5.1 may prepend the UTF-8 preamble when it
+	// creates the redirected input stream, even for an ASCII line.
+	encoded := bytes.TrimPrefix(line.Bytes(), []byte("\ufeff"))
 	payload := make([]byte, base64.StdEncoding.DecodedLen(len(encoded)))
 	n, decodeErr := base64.StdEncoding.Strict().Decode(payload, encoded)
 	clear(encoded)

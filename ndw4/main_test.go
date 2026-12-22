@@ -28,17 +28,19 @@ func TestRunNDW4Fixture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var output bytes.Buffer
-	input := base64.StdEncoding.EncodeToString(data) + "\r\n"
-	if err := run(strings.NewReader(input), &output); err != nil {
-		t.Fatal(err)
-	}
-	var got deriveResponse
-	if err := json.Unmarshal(output.Bytes(), &got); err != nil {
-		t.Fatal(err)
-	}
-	if got != want {
-		t.Fatalf("fixture mismatch: got %#v", got)
+	for _, prefix := range []string{"", "\ufeff"} {
+		var output bytes.Buffer
+		input := prefix + base64.StdEncoding.EncodeToString(data) + "\r\n"
+		if err := run(strings.NewReader(input), &output); err != nil {
+			t.Fatalf("fixture with prefix %q: %v", prefix, err)
+		}
+		var got deriveResponse
+		if err := json.Unmarshal(output.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Fatalf("fixture mismatch for prefix %q", prefix)
+		}
 	}
 }
 
