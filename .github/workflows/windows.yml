@@ -1,0 +1,71 @@
+name: Windows x64
+on:
+  push:
+    branches: [main, 'feature/keeneticos-5.2', 'release/v2.1.0']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test Go helper
+        shell: pwsh
+        run: |
+          go test -mod=readonly -tags=purego ./ndw4
+          if ($LASTEXITCODE) { throw 'Go tests failed' }
+          go vet -mod=readonly -tags=purego ./ndw4
+      - name: Build portable EXE and verify embedded files
+        shell: pwsh
+        run: |
+          go install github.com/akavel/rsrc@v0.10.2
+          if ($LASTEXITCODE) { throw 'rsrc installation failed' }
+          python build.py
+          if ($LASTEXITCODE) { throw 'Build failed' }
+          go vet ./launcher
+      - name: Test in Windows PowerShell 5.1 without a router
+        shell: powershell
+        run: |
+          foreach ($suite in 'wg','access','auth','poll','native','windows') {
+            & "$PSHOME\powershell.exe" -STA -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "tests/$suite.tests.ps1" -Path launcher/payload/Keenetic-Config-Manager.ps1
+            if ($LASTEXITCODE) { throw "$suite failed ($LASTEXITCODE)" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Keenetic-Config-Manager-v2.1.0
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+  prerelease:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release/v2.1.0'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Keenetic-Config-Manager-v2.1.0
+          path: dist
+      - name: Publish new pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum --check SHA256.txt)
+          gh release create v2.1.0 dist/*.exe dist/*.zip dist/SHA256.txt \
+            --target "$GITHUB_SHA" --prerelease --title 'Keenetic Config Manager v2.1.0' \
+            --notes-file docs/releases/v2.1.0.md

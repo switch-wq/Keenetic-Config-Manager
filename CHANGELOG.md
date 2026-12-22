@@ -1,5 +1,15 @@
 # Changelog
 
+## v2.1.0 — 2026-12-22
+
+- Support NDW4 sign-in alongside NDW2 and verify RCI access before saving credentials.
+- Start from a per-router cache. Make background polling opt-in and back off after failures.
+- Parse address objects, IPv6 auto entries, CIDR blocks and listen-port variants on KeeneticOS 5.2.
+- Verify the interface key, peer, route set and original administrative state before saving.
+- Use RCI over HTTPS and restrict native HTTP import to a single transfer to the local router.
+- Protect new configuration backups with Windows DPAPI and keep legacy restore support.
+- Build the x64 launcher and authentication helper from source. Add offline regression tests.
+
 ## v2.1.0-test1 — 2026-09-29
 
 ### Added

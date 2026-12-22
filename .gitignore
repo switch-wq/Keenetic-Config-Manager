@@ -9,3 +9,12 @@ backups
 .pem
 .pfx
 .conf
+/vendor/
+/dist/
+/launcher/payload/
+/launcher/*.syso
+*.conf
+*.dpapi
+*.key
+*.log
+router-credential.xml
